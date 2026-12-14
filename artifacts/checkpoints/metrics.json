@@ -1,0 +1,43 @@
+{
+  "test_rows": 7768,
+  "branches": {
+    "exercise": {
+      "accuracy": 0.9781,
+      "macro_f1": 0.9678,
+      "rows": 5789
+    },
+    "bmi": {
+      "accuracy": 0.9357,
+      "macro_f1": 0.9188,
+      "rows": 5305
+    },
+    "bodyfat": {
+      "accuracy": 0.8944,
+      "macro_f1": 0.8066,
+      "rows": 4073
+    },
+    "calories": {
+      "accuracy": 0.9458,
+      "macro_f1": 0.9411,
+      "rows": 4689
+    }
+  },
+  "fusion": {
+    "1": {
+      "archetype_accuracy": 0.7315,
+      "alignment_accuracy": 0.7206
+    },
+    "2": {
+      "archetype_accuracy": 0.8343,
+      "alignment_accuracy": 0.8032
+    },
+    "3": {
+      "archetype_accuracy": 0.8831,
+      "alignment_accuracy": 0.859
+    },
+    "4": {
+      "archetype_accuracy": 0.9126,
+      "alignment_accuracy": 0.9199
+    }
+  }
+}

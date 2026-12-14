@@ -1,0 +1,8 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}All members{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">{{ icon('i-key') }} Admin</span><h1>All members</h1></div>
+  <a class="btn btn--accent" href="{{ url_for('settings.settings') }}#create">{{ icon('i-plus') }}Create member</a></div>
+<div class="card">{% include "_members_table.html" %}</div>
+{% endblock %}

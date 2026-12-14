@@ -1,0 +1,81 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, verdict, streak_list, trend_rows, outcome_chip, TEST_META %}
+{% block title %}Dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div>
+    <span class="eyebrow">{{ icon('i-target') }} Goal: {{ user.body_goal | goal_label }}</span>
+    <h1>{{ user.name }}</h1>
+    <p>Member ID <span class="mono">{{ user.unique_id }}</span>{% if latest %} · last logged {{ latest.week_start | fmt_week }}{% endif %}</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn--accent" href="{{ url_for('main.log_week') }}">{{ icon('i-plus') }}{{ 'Log another test' if this_week_logged else 'Log this week' }}</a>
+    {% if latest %}<a class="btn" href="{{ url_for('main.result', run_id=latest.run_id) }}">Latest report</a>{% endif %}
+  </div>
+</div>
+
+{% if not latest %}
+  <div class="card empty reveal">
+    {{ icon('i-orbit') }}
+    <h2>Your first week starts here</h2>
+    <p>Log any test (even just your weight) to get a verdict against your goal.</p>
+    <a class="btn btn--accent" href="{{ url_for('main.log_week') }}">{{ icon('i-plus') }}Log your first week</a>
+  </div>
+{% else %}
+  {{ verdict(report.verdict, report.goal) }}
+
+  <div class="grid grid--4 section">
+    <div class="stat reveal"><span class="stat__label">{{ icon('i-history') }}Weeks logged</span>
+      <p class="stat__value" data-count="{{ weeks | length }}">{{ weeks | length }}</p></div>
+    <div class="stat reveal" style="--delay:.05s"><span class="stat__label">{{ icon('i-flame') }}Day streak</span>
+      <p class="stat__value" data-count="{{ streak_info.current if streak_info else 0 }}">{{ streak_info.current if streak_info else 0 }}<small> best {{ streak_info.best if streak_info else 0 }}</small></p></div>
+    {% set b = latest.bmi_result_json %}
+    <div class="stat reveal" style="--delay:.1s"><span class="stat__label">{{ icon('i-scale') }}Weight</span>
+      <p class="stat__value">{% if b and b.weight_kg %}{{ '%.1f' | format(b.weight_kg) }}<small> kg</small>{% else %}<small>not logged</small>{% endif %}</p></div>
+    {% set p = latest.fused_result_json %}
+    <div class="stat reveal" style="--delay:.15s"><span class="stat__label">{{ icon('i-orbit') }}Body profile</span>
+      <p class="stat__value" style="font-size:1.25rem">{{ p.archetype if p else 'Not fused' }}</p></div>
+  </div>
+
+  <div class="grid grid--2 section">
+    <div class="card reveal">
+      <div class="section__head"><h2>Latest week</h2><a href="{{ url_for('main.result', run_id=latest.run_id) }}">Full report</a></div>
+      {% for key, o in report.outcomes.items() %}
+        {% set m = TEST_META[key] %}
+        {% set r = latest[{'exercise':'exercise_result_json','bmi':'bmi_result_json','bodyfat':'bodyfat_result_json','calories':'calorie_result_json','profile':'fused_result_json'}[key]] %}
+        <div class="live-row">
+          <span class="reading__top"><span class="reading__icon {{ m.art }}" style="width:34px;height:34px">{{ icon(m.icon) }}</span>
+            <span><b>{{ m.label }}</b><br><span class="muted small">{{ r.archetype if key == 'profile' else r.label }}</span></span></span>
+          {{ outcome_chip(o) }}
+        </div>
+      {% endfor %}
+    </div>
+    <div class="card reveal">
+      <div class="section__head"><h2>Since last week</h2></div>
+      {% if report.trends %}{{ trend_rows(report.trends) }}
+      {% else %}<p class="muted">Log the same test two weeks running to see the change.</p>{% endif %}
+    </div>
+  </div>
+
+  {% if trend_chart %}
+  <div class="card section reveal">
+    <div class="section__head"><h2>Recent weeks</h2><a href="{{ url_for('main.history') }}">All history</a></div>
+    <img src="data:image/png;base64,{{ trend_chart }}" alt="Weight, body fat and training volume over recent weeks" style="width:100%">
+  </div>
+  {% endif %}
+
+  <section class="section">
+    <div class="section__head"><h2>Weekly streaks</h2></div>
+    {{ streak_list(weekly_streaks) }}
+  </section>
+
+  {% if report.insights %}
+  <section class="section">
+    <div class="section__head"><h2>Coaching notes</h2></div>
+    <div class="notes">
+      {% for n in report.insights[:3] %}<div class="note note--{{ n.type }} reveal"><h3>{{ n.title }}</h3><p>{{ n.text }}</p></div>{% endfor %}
+    </div>
+  </section>
+  {% endif %}
+{% endif %}
+{% endblock %}

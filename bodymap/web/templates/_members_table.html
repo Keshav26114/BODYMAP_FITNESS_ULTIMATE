@@ -1,0 +1,59 @@
+{# Members table with per-row log / history / reset / delete actions (admins). #}
+{% from "_macros.html" import icon %}
+{% if members %}
+<div class="table-wrap">
+<table>
+  <thead><tr><th>Name</th><th>ID</th><th>Goal</th><th>Weeks</th><th>Last week</th><th></th></tr></thead>
+  <tbody>
+  {% for m in members %}
+  <tr>
+    <td><b>{{ m.name }}</b><div class="muted small">{{ m.age }} · {{ m.gender }}{% if m.must_change_password %} · <span class="chip chip--neutral">temp password</span>{% endif %}</div></td>
+    <td><span class="mono">{{ m.unique_id }}</span></td>
+    <td>{{ m.body_goal | goal_label }}</td>
+    <td class="num">{{ m.run_count }}</td>
+    <td>{{ m.last_week | fmt_week if m.last_week else '·' }}</td>
+    <td class="actions">
+      <a class="btn btn--sm" href="{{ url_for('main.log_week', member=m.unique_id) }}">Log</a>
+      <a class="btn btn--sm" href="{{ url_for('main.history', member=m.unique_id) }}">History</a>
+      <button type="button" class="btn btn--sm" data-dialog="reset-{{ m.unique_id }}">{{ icon('i-key') }}Reset</button>
+      <button type="button" class="btn btn--sm btn--danger" data-dialog="delete-{{ m.unique_id }}">Delete</button>
+    </td>
+  </tr>
+  {% endfor %}
+  </tbody>
+</table>
+</div>
+{% for m in members %}
+<dialog class="modal" id="reset-{{ m.unique_id }}">
+  <form method="post" action="{{ url_for('settings.admin_reset_password') }}" class="modal__card stack">
+    <button type="button" class="icon-btn modal__close" data-close aria-label="Close">{{ icon('i-x') }}</button>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="unique_id" value="{{ m.unique_id }}">
+    <h2>Reset password</h2>
+    <p class="muted">{{ m.name }} · <span class="mono">{{ m.unique_id }}</span></p>
+    <p>Leave the box empty to get a one-time temporary password. {{ m.name }} picks their own the next time they log in.</p>
+    <label for="np-{{ m.unique_id }}">New password (optional)</label>
+    <div class="pw"><input id="np-{{ m.unique_id }}" type="password" name="new_password" autocomplete="new-password" data-pw-rules>
+      <button type="button" class="pw__eye" aria-label="Show password">{{ icon('i-eye') }}</button></div>
+    <div class="pw-tools"><button type="button" class="btn btn--sm" data-pw-generate>{{ icon('i-dice') }}Generate</button></div>
+    <label class="check"><input type="checkbox" name="must_change" value="1" checked> Ask them to change it at next login</label>
+    <button class="btn btn--accent btn--block" type="submit">Reset password</button>
+  </form>
+</dialog>
+<dialog class="modal" id="delete-{{ m.unique_id }}">
+  <form method="post" action="{{ url_for('settings.admin_delete_user') }}" class="modal__card stack">
+    <button type="button" class="icon-btn modal__close" data-close aria-label="Close">{{ icon('i-x') }}</button>
+    <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+    <input type="hidden" name="unique_id" value="{{ m.unique_id }}">
+    <h2>Delete {{ m.name }}?</h2>
+    <p>This removes the member and all {{ m.run_count }} of their reports. It can't be undone.</p>
+    <label for="cf-{{ m.unique_id }}">Type <span class="mono">{{ m.unique_id }}</span> to confirm</label>
+    <input id="cf-{{ m.unique_id }}" name="confirm_id" class="mono upper" autocomplete="off" required>
+    <button class="btn btn--accent btn--block" type="submit">Delete member</button>
+  </form>
+</dialog>
+{% endfor %}
+{% else %}
+<div class="empty">{{ icon('i-user') }}<p>No members yet.</p>
+  <a class="btn btn--accent" href="{{ url_for('settings.settings') }}#create">Create the first member</a></div>
+{% endif %}

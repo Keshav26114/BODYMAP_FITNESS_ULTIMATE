@@ -1,0 +1,139 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, verdict as verdict_box, outcome_chip, tape, trend_rows, streak_list, TEST_META %}
+{% block title %}Report · {{ run.week_start | fmt_week }}{% endblock %}
+{% block content %}
+{% set e, b, f, c, p = run.exercise_result_json, run.bmi_result_json, run.bodyfat_result_json, run.calorie_result_json, run.fused_result_json %}
+<div class="page-head" data-celebrate="{{ 1 if is_new and verdict.status == 'good' else 0 }}">
+  <div>
+    <span class="eyebrow">{{ icon('i-history') }} {{ run.week_start | fmt_week }}</span>
+    <h1>{{ user.name }}'s week</h1>
+    <p>Logged {{ run.run_at | fmt_date }} · <span class="mono">{{ user.unique_id }}</span> ·
+      {% for t in (run.tests_included or '').split(',') if t %}{{ TEST_LABELS[t] }}{{ ', ' if not loop.last }}{% endfor %}{% if p %} + body profile{% endif %}</p>
+  </div>
+  <div class="btn-row">
+    <a class="btn btn--accent" href="{{ url_for('main.result_pdf', run_id=run.run_id) }}">{{ icon('i-download') }}PDF</a>
+    <button type="button" class="btn" data-print>{{ icon('i-print') }}Print</button>
+    <a class="btn btn--ghost" href="{{ url_for('main.history', member=user.unique_id if auth_role == 'admin') }}">History</a>
+  </div>
+</div>
+
+{% if goal_changed %}
+<div class="callout" style="margin-bottom:1rem">{{ icon('i-info') }}
+  <p>This week was judged against <b>{{ goal | goal_label }}</b>, the goal at the time. The current goal is
+    <b>{{ user.body_goal | goal_label }}</b>; it applies from the next week you log.</p></div>
+{% endif %}
+
+{{ verdict_box(verdict, goal) }}
+
+<div class="grid grid--2 section">
+  {% if b %}
+  <div class="card reading reveal">
+    <div class="reading__top"><span class="reading__icon art-bmi">{{ icon('i-scale') }}</span><div><h3 style="margin:0">BMI</h3><span class="muted small">{{ b.label }}</span></div></div>
+    <div class="reading__value">{{ '%.1f' | format(b.bmi_value) if b.bmi_value else '·' }}</div>
+    {% if b.bmi_value %}{{ tape(b.bmi_value, 14, 42, [18.5, 25, 30], ['Underweight','Normal','Overweight','Obese'], ['warn','good','warn','bad']) }}{% endif %}
+    <p class="muted small" style="margin:0">{{ '%.1f' | format(b.height_cm) }} cm · {{ '%.1f' | format(b.weight_kg) }} kg{% if b.healthy_weight %} · healthy range {{ b.healthy_weight[0] }}–{{ b.healthy_weight[1] }} kg{% endif %}</p>
+    <div class="goalline"><span class="dot dot--{{ outcomes.bmi }}"></span>{{ outcome_chip(outcomes.bmi) }}</div>
+  </div>
+  {% endif %}
+
+  {% if f %}
+  {% set cuts = [6, 14, 18, 25] if user.gender != 'female' else [14, 21, 25, 32] %}
+  <div class="card reading reveal">
+    <div class="reading__top"><span class="reading__icon art-bf">{{ icon('i-ruler') }}</span><div><h3 style="margin:0">Body fat</h3><span class="muted small">{{ f.label }}</span></div></div>
+    <div class="reading__value">{{ '%.1f' | format(f.bodyfat_value) if f.bodyfat_value is not none else '·' }}<small>%</small></div>
+    {% if f.bodyfat_value is not none %}{{ tape(f.bodyfat_value, 2, 45, cuts, ['Essential','Athletic','Fitness','Average','Obese'], ['warn','good','good','warn','bad']) }}{% endif %}
+    <p class="muted small" style="margin:0">Neck {{ f.neck_cm }} · waist {{ f.waist_cm }}{% if f.hip_cm %} · hip {{ f.hip_cm }}{% endif %} cm · US Navy method</p>
+    <div class="goalline"><span class="dot dot--{{ outcomes.bodyfat }}"></span>{{ outcome_chip(outcomes.bodyfat) }}</div>
+  </div>
+  {% endif %}
+
+  {% if c %}
+  {% set ratio = c.intake_ratio or 0 %}
+  <div class="card reading reveal">
+    <div class="reading__top"><span class="reading__icon art-cal">{{ icon('i-flame') }}</span><div><h3 style="margin:0">Calories</h3><span class="muted small">{{ c.label }}</span></div></div>
+    <div style="display:flex; gap:1.2rem; align-items:center; margin-top:.6rem">
+      <div class="ring" data-ring="{{ [ratio * 100, 100] | min | round(0) }}" style="--ring: var(--{{ 'good' if outcomes.calories == 'good' else 'bad' if outcomes.calories == 'bad' else 'warn' }})">
+        <span>{{ (ratio * 100) | round(0) | int }}%<small>of target</small></span></div>
+      <div class="small">
+        <div><b class="num">{{ c.current_intake | round(0) | int }}</b> kcal eaten</div>
+        <div><b class="num">{{ c.target_intake }}</b> kcal target ({{ '%+d' | format(((c.goal_factor - 1) * 100) | round(0) | int) }}% for {{ goal | goal_label | lower }})</div>
+        <div class="muted"><span class="num">{{ c.maintenance_intake }}</span> kcal maintenance · {{ c.activity_level | replace('_', ' ') }}</div>
+        {% if c.estimated_body %}<div class="muted">Weight/height estimated; run BMI for a precise target.</div>{% endif %}
+      </div>
+    </div>
+    <div class="goalline"><span class="dot dot--{{ outcomes.calories }}"></span>{{ outcome_chip(outcomes.calories) }}</div>
+  </div>
+  {% endif %}
+
+  {% if p %}
+  <div class="card reading reveal">
+    <div class="reading__top"><span class="reading__icon art-ai">{{ icon('i-orbit') }}</span><div><h3 style="margin:0">Body profile</h3>
+      <span class="muted small">from {{ p.branches_used | join(', ') }}</span></div></div>
+    <div class="reading__value" style="font-size:1.6rem">{{ p.archetype }}</div>
+    <p class="muted small" style="margin:0">{{ (p.confidence * 100) | round(0) | int }}% confidence · model reads you as <b>{{ p.alignment }}</b> for your goal</p>
+    {% for name, prob in p.probs | dictsort(by='value', reverse=true) %}
+      <div class="vol vol--plain" style="grid-template-columns: 9rem 1fr 3rem"><span class="small">{{ name }}</span>
+        <div class="meter"><span style="--w: {{ (prob * 100) | round(1) }}%"></span></div><span class="vol__val">{{ (prob * 100) | round(0) | int }}%</span></div>
+    {% endfor %}
+    <div class="goalline"><span class="dot dot--{{ outcomes.profile }}"></span>{{ outcome_chip(outcomes.profile) }}</div>
+  </div>
+  {% endif %}
+</div>
+
+{% if e %}
+<div class="card section reveal">
+  <div class="section__head"><h2>{{ icon('i-dumbbell') }} Training: {{ e.label }}</h2>{{ outcome_chip(outcomes.exercise) }}</div>
+  <p class="muted">Volume score {{ (e.volume_score * 100) | round(0) | int }}% of a typical week, judged for {{ goal | goal_label | lower }}. The line on each bar marks a typical week.</p>
+  {% for g in EXERCISE_GROUPS %}{% set s = e.group_scores.get(g, 0) %}
+  <div class="vol">
+    <span class="vol__name">{{ g }}</span>
+    <div class="meter meter--{{ 'bad' if s == 0 else 'warn' if s < 0.5 or s > 1.5 else 'good' }}"><span style="--w: {{ [s * 50, 100] | min }}%"></span></div>
+    <span class="vol__val">{{ (e.group_totals.get(g, 0)) | round(0) | int }} {{ 'sessions' if g == 'Cardio' else 'sets' }}</span>
+  </div>
+  {% endfor %}
+  {% set per = (run.exercise_inputs_json or {}).get('per_exercise') %}
+  {% if per %}
+  <details class="more" style="margin-top:1rem; box-shadow:none; border:1px solid var(--line)"><summary>Per-exercise breakdown</summary>
+    <div class="table-wrap"><table><thead><tr><th>Exercise</th><th>Group</th><th>Sets</th></tr></thead><tbody>
+      {% for name, v in per.items() | sort(attribute='1.group') %}<tr><td>{{ name }}</td><td>{{ v.group }}</td><td class="num">{{ v.sets | round(0) | int }}</td></tr>{% endfor %}
+    </tbody></table></div></details>
+  {% endif %}
+</div>
+{% endif %}
+
+<div class="grid grid--2 section">
+  <div class="card reveal">
+    <h2>{{ icon('i-trend') }} Since your previous week</h2>
+    {% if trends %}<p class="muted small">Compared with {{ previous.week_start | fmt_week }}, judged by this week's goal.</p>{{ trend_rows(trends) }}
+    {% elif previous %}<p class="muted">No test in common with {{ previous.week_start | fmt_week }}.</p>
+    {% else %}<p class="muted">This is the first logged week, so there's nothing to compare yet.</p>{% endif %}
+  </div>
+  {% if charts.profile %}
+  <div class="card reveal"><h2>Profile map</h2>
+    <img src="data:image/png;base64,{{ charts.profile }}" alt="Body profile map with your position among the five profiles" style="width:100%; max-width:420px; margin:auto"></div>
+  {% endif %}
+</div>
+
+{% if insights %}
+<section class="section">
+  <div class="section__head"><h2>Coaching notes</h2></div>
+  <div class="notes">{% for n in insights %}<div class="note note--{{ n.type }} reveal" style="--delay: {{ loop.index0 * 0.04 }}s"><h3>{{ n.title }}</h3><p>{{ n.text }}</p></div>{% endfor %}</div>
+</section>
+{% endif %}
+
+{% if charts %}
+<section class="section">
+  <div class="section__head"><h2>Charts</h2></div>
+  <div class="grid grid--2">
+    {% for key, title in [('exercise', 'Training volume by group'), ('calories', 'Calories'), ('bmi', 'BMI'), ('bodyfat', 'Body fat')] if charts[key] %}
+    <div class="card reveal"><h3>{{ title }}</h3><img src="data:image/png;base64,{{ charts[key] }}" alt="{{ title }} chart" style="width:100%"></div>
+    {% endfor %}
+  </div>
+</section>
+{% endif %}
+
+<section class="section">
+  <div class="section__head"><h2>Weekly streaks</h2></div>
+  {{ streak_list(weekly_streaks) }}
+</section>
+{% endblock %}

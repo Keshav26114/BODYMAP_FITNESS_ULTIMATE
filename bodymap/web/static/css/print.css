@@ -1,0 +1,42 @@
+/* Print: the report on paper. */
+.topbar,
+.footer,
+.to-top,
+.toasts,
+.btn,
+.btn-row,
+.submitbar,
+.live,
+dialog {
+  display: none !important;
+}
+.js .reveal {
+  opacity: 1 !important;
+  transform: none !important;
+}
+.js .meter:not(.is-in) > span {
+  width: var(--w) !important;
+}
+.js .tape:not(.is-in) .tape__marker {
+  left: var(--x) !important;
+}
+body {
+  background: #fff;
+}
+.card,
+.stat,
+.note,
+.streak,
+.verdict {
+  box-shadow: none !important;
+  border: 1px solid #ddd;
+  break-inside: avoid;
+}
+.wrap {
+  width: 100%;
+  padding: 0;
+}
+* {
+  animation: none !important;
+  transition: none !important;
+}

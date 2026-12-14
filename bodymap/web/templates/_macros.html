@@ -1,0 +1,81 @@
+{# Shared bits used across pages. #}
+{% set TEST_META = {
+  "exercise": {"icon": "i-dumbbell", "art": "art-ex", "label": "Exercise"},
+  "bmi": {"icon": "i-scale", "art": "art-bmi", "label": "BMI"},
+  "bodyfat": {"icon": "i-ruler", "art": "art-bf", "label": "Body fat"},
+  "calories": {"icon": "i-flame", "art": "art-cal", "label": "Calories"},
+  "profile": {"icon": "i-orbit", "art": "art-ai", "label": "Body profile"},
+} %}
+{% set OUTCOME_TEXT = {"good": "Helps your goal", "neutral": "Neutral for your goal", "bad": "Works against your goal"} %}
+
+{% macro icon(name, cls="") %}<svg class="{{ cls }}" aria-hidden="true"><use href="#{{ name }}"/></svg>{% endmacro %}
+
+{% macro outcome_chip(outcome) %}
+  {% if outcome %}<span class="chip chip--{{ outcome }}">{{ OUTCOME_TEXT[outcome] }}</span>{% endif %}
+{% endmacro %}
+
+{% macro verdict(v, goal) %}
+  {% set st = v.status if v else 'neutral' %}
+  <div class="verdict verdict--{{ st }}">
+    <span class="verdict__icon">{{ icon('i-check' if st == 'good' else 'i-target' if st in ('mixed', 'neutral') else 'i-x') }}</span>
+    <div>
+      <p>{{ v.message if v else 'No verdict yet.' }}</p>
+      <small>Goal: {{ goal | goal_label }}{% if v and v.score %} · {{ v.score }}{% endif %}</small>
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro streak_list(items, empty="Streaks appear once you've logged two weeks in a row.") %}
+  {% if items %}
+  <div class="streaks">
+    {% for s in items %}
+    <div class="streak streak--{{ s.direction }} reveal" style="--delay: {{ loop.index0 * 0.05 }}s">
+      <span class="streak__n">{{ s.count }}</span>
+      <div><b>{{ s.label }}</b><span>{{ s.message }}</span></div>
+    </div>
+    {% endfor %}
+  </div>
+  {% else %}<p class="muted">{{ empty }}</p>{% endif %}
+{% endmacro %}
+
+{# A horizontal band scale with a marker. cuts = band edges, tones = one tone per band. #}
+{% macro tape(value, lo, hi, cuts, names, tones) %}
+  {% set edges = [lo] + cuts + [hi] %}
+  {% set x = ((value - lo) / (hi - lo) * 100) %}
+  {% set x = 1 if x < 1 else 99 if x > 99 else x %}
+  <div class="tape" role="img" aria-label="{{ value | round(1) }} on a scale from {{ lo }} to {{ hi }}">
+    <div class="tape__track">
+      {% for i in range(edges | length - 1) %}
+        <span class="tape__band tape__band--{{ tones[i] }}" style="flex: {{ edges[i+1] - edges[i] }}" title="{{ names[i] }}"></span>
+      {% endfor %}
+      <span class="tape__marker" style="--x: {{ x }}%"></span>
+    </div>
+    <div class="tape__labels">
+      {% for c in cuts %}<span style="left: {{ (c - lo) / (hi - lo) * 100 }}%">{{ c }}</span>{% endfor %}
+    </div>
+  </div>
+{% endmacro %}
+
+{% macro trend_rows(items) %}
+  {% for t in items %}
+  <div class="trend">
+    <span class="dot dot--{{ t.outcome }}"></span>
+    <div style="flex:1"><b>{{ t.label }}</b>
+      <div class="muted small">{{ '%.1f' | format(t.before) }} → {{ '%.1f' | format(t.now) }}</div></div>
+    <span class="trend__delta {{ t.outcome if t.outcome != 'neutral' }}">{{ t.text }}</span>
+  </div>
+  {% endfor %}
+{% endmacro %}
+
+{% macro member_picker(users, endpoint, current) %}
+  <form method="get" action="{{ url_for(endpoint) }}" class="card card--flat">
+    <label for="memberPick">Member</label>
+    <div class="btn-row">
+      <select id="memberPick" name="member" style="flex:1; min-width: 220px" onchange="this.form.submit()">
+        <option value="">Choose a member…</option>
+        {% for u in users %}<option value="{{ u.unique_id }}" {{ 'selected' if current and current.unique_id == u.unique_id }}>{{ u.name }} · {{ u.unique_id }}</option>{% endfor %}
+      </select>
+      <noscript><button class="btn btn--sm">Open</button></noscript>
+    </div>
+  </form>
+{% endmacro %}

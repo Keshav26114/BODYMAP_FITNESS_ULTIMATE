@@ -1,0 +1,34 @@
+{# Theme picker. `cur` = the current values (mode, palette, font_size). #}
+{% from "_macros.html" import icon %}
+<form method="post" action="{{ url_for('settings.appearance') }}" class="stack" data-theme-form>
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  <label>Colour</label>
+  <div class="swatches">
+    {% for key, p in PALETTES.items() %}
+    <label class="swatch">
+      <input type="radio" name="palette" value="{{ key }}" data-accent="{{ p.accent }}" data-accent2="{{ p.accent2 }}" {{ 'checked' if cur.palette == key }}>
+      <span class="swatch__card"><span class="swatch__chips"><i style="background:{{ p.accent }}"></i><i style="background:{{ p.accent2 }}"></i></span><b>{{ p.name }}</b></span>
+    </label>
+    {% endfor %}
+  </div>
+  <label>Mode</label>
+  <div class="seg">
+    {% for m, ic in [('system', 'i-gear'), ('light', 'i-sun'), ('dark', 'i-moon')] %}
+    <label><input type="radio" name="mode" value="{{ m }}" {{ 'checked' if cur.mode == m }}><span>{{ icon(ic) }}{{ m | capitalize }}</span></label>
+    {% endfor %}
+  </div>
+  <label>Text size</label>
+  <div class="seg">
+    {% for s in ['small', 'medium', 'large'] %}
+    <label><input type="radio" name="font_size" value="{{ s }}" {{ 'checked' if cur.font_size == s }}><span>{{ s | capitalize }}</span></label>
+    {% endfor %}
+  </div>
+  {% if not is_admin %}
+  <label class="check"><input type="checkbox" name="reduce_motion" value="1" {{ 'checked' if cur.reduce_motion }} data-motion-toggle> Reduce motion (turns off animations)</label>
+  {% endif %}
+  <div class="btn-row" style="margin-top:1rem">
+    <button class="btn btn--accent" type="submit">{{ icon('i-check') }}{{ 'Save site default' if is_admin else 'Save my theme' }}</button>
+    {% if not is_admin %}<button class="btn btn--ghost" type="submit" name="reset" value="1">Use site default</button>{% endif %}
+  </div>
+  <p class="hint">Changes preview live. {{ 'Members who picked their own theme keep it.' if is_admin else 'Saved to your account, so it follows you to any device.' }}</p>
+</form>

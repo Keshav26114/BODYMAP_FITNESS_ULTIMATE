@@ -1,0 +1,115 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Track your body, week by week{% endblock %}
+{% block content %}
+<section class="hero reveal">
+  <div>
+    <span class="eyebrow">{{ icon('i-orbit') }} Four tests, one body profile</span>
+    <h1>See how this week moves you toward <em>your goal</em></h1>
+    <p class="hero__lead">Log your training, BMI, body measurements and calories. Four models read each one,
+      a fifth fuses them into your body profile, and every result is judged against the goal you had that week.</p>
+    <div class="btn-row">
+      {% if auth_role %}
+        <a class="btn btn--accent" href="{{ url_for('main.log_week') }}">{{ icon('i-plus') }}Log a week</a>
+        <a class="btn" href="{{ url_for('main.dashboard') }}">{{ icon('i-grid') }}Dashboard</a>
+      {% else %}
+        <button type="button" class="btn btn--accent" data-open-login>Log in</button>
+        <a class="btn" href="{{ url_for('main.about') }}">{{ icon('i-info') }}How it works</a>
+      {% endif %}
+    </div>
+  </div>
+  <figure class="board" aria-label="Sample report: a week judged against a fat-loss goal">
+    <figcaption class="board__head">
+      <span><b>Sample week</b> · 7–13 Dec</span><span class="board__goal">Goal: lose fat</span>
+    </figcaption>
+    <div class="board__verdict">
+      <span class="board__big" data-count="4">4</span><span class="board__of">/ 5 on track</span>
+      <span class="board__status">{{ icon('i-check') }}On track</span>
+    </div>
+    {% set rows = [
+      ("i-dumbbell", "art-ex", "Training", "Balanced", "62 sets", None),
+      ("i-scale", "art-bmi", "BMI", "Normal", "24.1", (24.1, 14, 42, [18.5, 25, 30])),
+      ("i-ruler", "art-bf", "Body fat", "Average", "27.4%", (27.4, 2, 45, [14, 21, 25, 32])),
+      ("i-flame", "art-cal", "Calories", "On target", "1,690 kcal", None),
+    ] %}
+    {% for ic, art, name, label, value, scale in rows %}
+    <div class="board__row">
+      <span class="reading__icon {{ art }}">{{ icon(ic) }}</span>
+      <span class="board__name">{{ name }}<small>{{ label }}</small></span>
+      <span class="board__value">{{ value }}</span>
+      {% if scale %}
+        {% set v, lo, hi, cuts = scale %}
+        <div class="tape tape--mini"><div class="tape__track">
+          {% set edges = [lo] + cuts + [hi] %}
+          {% for i in range(edges | length - 1) %}<span class="tape__band" style="flex: {{ edges[i+1] - edges[i] }}"></span>{% endfor %}
+          <span class="tape__marker" style="--x: {{ (v - lo) / (hi - lo) * 100 }}%"></span>
+        </div></div>
+      {% endif %}
+    </div>
+    {% endfor %}
+    <div class="board__row board__row--profile">
+      <span class="reading__icon art-ai">{{ icon('i-orbit') }}</span>
+      <span class="board__name">Body profile<small>4 tests fused</small></span>
+      <span class="board__value">Average / Balanced</span>
+    </div>
+  </figure>
+</section>
+
+<section class="section">
+  <div class="section__head"><h2>What it reads</h2><a href="{{ url_for('main.about') }}#models">About the models</a></div>
+  <div class="rail-wrap" data-rail>
+    <button type="button" class="rail-btn rail-btn--prev" aria-label="Previous">{{ icon('i-left') }}</button>
+    <div class="rail">
+      {% set cards = [
+        ("art-ex", "i-dumbbell", "Exercise", "44 exercises in 9 muscle groups. See which groups lag and whether the week's volume suits your goal."),
+        ("art-bmi", "i-scale", "BMI", "Height and weight against WHO bands, plus the healthy weight range for your height."),
+        ("art-bf", "i-ruler", "Body fat", "US Navy tape method from neck, waist and hip, banded by ACE categories for your sex."),
+        ("art-cal", "i-flame", "Calories", "Your intake against a goal-adjusted target built from Mifflin-St Jeor maintenance."),
+        ("art-ai", "i-orbit", "Body profile", "A fusion model combines whatever tests you ran into one of five profiles and plots you on the map."),
+        ("art-ex", "i-trend", "Live analysis", "Results update as you type, before you save the week."),
+        ("art-bmi", "i-download", "PDF reports", "Download any week as a two-page PDF with your verdict, readings, notes and charts."),
+        ("art-bf", "i-sun", "Your theme", "Six palettes, light or dark, three text sizes and a reduced-motion switch, saved to your account."),
+      ] %}
+      {% for art, ic, title, text in cards %}
+      <article class="feature">
+        <div class="feature__art {{ art }}">{{ icon(ic) }}</div>
+        <div class="feature__body"><h3>{{ title }}</h3><p>{{ text }}</p></div>
+      </article>
+      {% endfor %}
+    </div>
+    <button type="button" class="rail-btn rail-btn--next" aria-label="Next">{{ icon('i-right') }}</button>
+  </div>
+</section>
+
+<section class="section">
+  <div class="section__head"><h2>The five body profiles</h2></div>
+  {% set glyphs = ["i-scale", "i-dumbbell", "i-trend", "i-target", "i-flame"] %}
+  {% set blurbs = ["High BMI and body fat, little training", "High volume, lean, muscular",
+                   "Low weight, cardio-led", "Middle of every range", "Cardio-heavy, light frame"] %}
+  <div class="tiles">
+    {% for i, name in ARCHETYPES.items() %}
+    <div class="tile tile--{{ i }} reveal" style="--delay: {{ loop.index0 * 0.07 }}s">
+      {{ icon(glyphs[i], 'tile__glyph') }}
+      <h3>{{ name }}</h3><p>{{ blurbs[i] }}</p>
+    </div>
+    {% endfor %}
+  </div>
+</section>
+
+<section class="section grid grid--2">
+  <div class="stack">
+    <h2>How a week works</h2>
+    <details class="more" open><summary>{{ icon('i-plus') }}1. Log what you did</summary>
+      <div>Pick any of the four tests. Fill in what you have; the live panel shows results as you type.</div></details>
+    <details class="more"><summary>{{ icon('i-target') }}2. Judged against your goal</summary>
+      <div>Each week stores the goal you had then. Changing your goal later never rewrites past weeks; it applies from your next week, compared with your previous values.</div></details>
+    <details class="more"><summary>{{ icon('i-trend') }}3. Track the trend</summary>
+      <div>Week-over-week changes, streaks for habits that stick (or slip), and a history chart.</div></details>
+  </div>
+  <div class="card">
+    <h2>Accounts</h2>
+    <p class="muted">An admin creates member accounts and can issue a one-time temporary password if someone forgets theirs. Members can change their own password at any time.</p>
+    {% if not auth_role %}<button type="button" class="btn btn--accent" data-open-login>Log in</button>{% endif %}
+  </div>
+</section>
+{% endblock %}

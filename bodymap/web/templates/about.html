@@ -1,0 +1,61 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, TEST_META %}
+{% block title %}How it works{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">{{ icon('i-info') }} How it works</span><h1>Four readers, one fusion</h1>
+  <p>Each test has its own small neural network. A fifth model fuses whatever tests you ran into a body profile.</p></div></div>
+
+<section id="models" class="grid grid--3">
+  {% set about = {
+    'exercise': 'Reads sets per muscle group (log-scaled, with a flag for groups you skipped) and your goal. Labels: under-training, balanced, over-training.',
+    'bmi': 'Height, weight, age and sex. The WHO cutoffs decide the band you see; the model’s own read feeds the fusion model.',
+    'bodyfat': 'Neck, waist, hip and height through the US Navy formula, banded by the ACE categories for your sex.',
+    'calories': 'Intake against a goal-adjusted target: Mifflin-St Jeor maintenance × activity × goal factor (fat loss 0.80, muscle 1.10, endurance 1.05).',
+    'profile': 'A small transformer over the four branch embeddings plus a goal token. Missing tests use learned placeholders, so any subset works.'} %}
+  {% for key in ['exercise', 'bmi', 'bodyfat', 'calories', 'profile'] %}{% set m = TEST_META[key] %}
+  <article class="feature reveal" style="--delay: {{ loop.index0 * 0.05 }}s">
+    <div class="feature__art {{ m.art }}" style="height:110px">{{ icon(m.icon) }}</div>
+    <div class="feature__body"><h3>{{ m.label }}</h3><p>{{ about[key] }}</p>
+      {% if metrics and key != 'profile' %}{% set r = metrics.branches[key] %}
+        <p style="margin-top:.6rem"><span class="chip chip--accent">{{ (r.accuracy * 100) | round(1) }}% accuracy</span> <span class="chip">macro-F1 {{ '%.2f' | format(r.macro_f1) }}</span></p>
+      {% endif %}</div>
+  </article>
+  {% endfor %}
+</section>
+
+{% if metrics %}
+<section class="card section reveal">
+  <h2>Body profile accuracy by number of tests</h2>
+  <p class="muted">On {{ metrics.test_rows }} held-out weeks from people the models never saw in training.</p>
+  {% for n, r in metrics.fusion.items() %}
+  <div class="vol vol--plain" style="grid-template-columns: 7rem 1fr 4rem">
+    <span class="vol__name">{{ n }} test{{ 's' if n != '1' }}</span>
+    <div class="meter"><span style="--w: {{ (r.archetype_accuracy * 100) | round(1) }}%"></span></div>
+    <span class="vol__val">{{ (r.archetype_accuracy * 100) | round(1) }}%</span>
+  </div>
+  {% endfor %}
+</section>
+{% else %}
+<div class="callout callout--warn section">{{ icon('i-info') }}<p>No metrics yet. Train the models with <span class="mono">python -m bodymap.ml.train</span>.</p></div>
+{% endif %}
+
+<section class="grid grid--2 section">
+  <div class="card"><h2>Your goal and your results</h2>
+    <p>Every saved week stores the goal you had then. The verdict, coaching notes and streaks for that week are always judged against it.</p>
+    <p>When you change your goal, past weeks don't change. The next week you log uses the new goal, and its week-over-week comparison is judged by the new goal against your previous values.</p></div>
+  <div class="card"><h2>Training data</h2>
+    <p>The models train on a simulated longitudinal dataset: 4,000 people over 6–20 weeks each, with heights from US CDC survey data, body fat derived through the Navy equations, energy-balance weight changes, under-reported intake, goal switches and missing tests.</p></div>
+</section>
+
+<section class="card section" id="sources">
+  <h2>Sources</h2>
+  <ul>
+    <li>CDC NHANES 2015–2018 anthropometric reference data (Vital Health Stat Series 3, No. 46), and CDC FastStats body measurements.</li>
+    <li>Hodgdon &amp; Beckett (1984), Naval Health Research Center: circumference-based body fat equations.</li>
+    <li>Mifflin, St Jeor et al. (1990): resting energy expenditure equation.</li>
+    <li>WHO adult BMI classification; American Council on Exercise body-fat categories.</li>
+    <li>Schoenfeld, Ogborn &amp; Krieger (2017): dose-response of weekly sets and muscle growth.</li>
+  </ul>
+  <p class="muted small">Bodymap Fitness Ultimate is a demonstration project and not medical advice.</p>
+</section>
+{% endblock %}

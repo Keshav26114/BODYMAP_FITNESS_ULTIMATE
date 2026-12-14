@@ -1,0 +1,32 @@
+[project]
+name = "bodymap-fitness-ultimate"
+version = "2.0.0"
+description = "Weekly body-composition and training tracker: four branch models plus a fusion model, judged against each week's goal."
+readme = "README.md"
+requires-python = ">=3.10"
+license = { text = "MIT" }
+dependencies = ["flask>=3.0", "werkzeug>=3.0", "numpy>=1.26", "matplotlib>=3.8", "torch>=2.2"]
+
+[project.optional-dependencies]
+dev = ["pytest>=8", "ruff>=0.6"]
+
+[project.scripts]
+bodymap-web = "bodymap.web:main"
+
+[tool.setuptools.packages.find]
+include = ["bodymap*"]
+
+[tool.setuptools.package-data]
+bodymap = ["db/schema.sql", "web/templates/*.html", "web/static/**/*"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "tests"]
+
+[tool.ruff]
+line-length = 100
+target-version = "py310"
+
+[tool.ruff.lint]
+select = ["E", "F", "W", "I", "B", "UP"]
+ignore = ["E501", "B905"]  # the formatter wraps lines; zip() lengths are fixed by design

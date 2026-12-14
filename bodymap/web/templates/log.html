@@ -1,0 +1,161 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, member_picker, TEST_META %}
+{% block title %}Log a week{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><span class="eyebrow">{{ icon('i-plus') }} Weekly check-in</span>
+    <h1>Log a week</h1>
+    <p>Run any mix of tests. Results update on the right as you type; nothing is saved until you press Save.</p></div>
+</div>
+
+{% if users is not none %}
+  <div class="grid grid--2">
+    {{ member_picker(users, 'main.log_week', user) }}
+    <details class="more" {{ 'open' if not users }}>
+      <summary>{{ icon('i-user') }}New member</summary>
+      <div>{% with next='log' %}{% include "_create_member.html" %}{% endwith %}</div>
+    </details>
+  </div>
+{% endif %}
+
+{% if user %}
+{% if not models_ready %}
+  <div class="callout callout--warn">{{ icon('i-info') }}<p>The models aren't trained yet, so results can't be calculated.
+    Run <span class="mono">python -m bodymap.data.generator</span> then <span class="mono">python -m bodymap.ml.train</span>.</p></div>
+{% endif %}
+
+<form method="post" action="{{ url_for('main.submit_week') }}" id="logForm" class="section" novalidate
+      data-gender="{{ user.gender }}" data-goal="{{ user.body_goal }}">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if users is not none %}<input type="hidden" name="member" value="{{ user.unique_id }}">{% endif %}
+  <input type="hidden" name="test_date" id="testDate">
+  <input type="hidden" name="week_start" id="weekStart">
+
+  <div class="log-layout">
+    <div>
+      <div class="card">
+        <div class="weekbar">
+          <button type="button" class="icon-btn" id="weekPrev" aria-label="Previous week">{{ icon('i-left') }}</button>
+          <span class="weekbar__range" id="weekLabel" aria-live="polite">This week</span>
+          <button type="button" class="icon-btn" id="weekNext" aria-label="Next week">{{ icon('i-right') }}</button>
+          <span class="chip" id="weekNote" hidden>Already logged: saving adds a newer entry for this week</span>
+          {% if weeks_autofill %}
+          <label class="sr-only" for="autofill">Copy a previous week</label>
+          <select id="autofill" style="width:auto; margin-left:auto">
+            <option value="">Copy a previous week…</option>
+            {% for w in weeks_autofill %}<option value="{{ loop.index0 }}">{{ w.week_start | fmt_week }}</option>{% endfor %}
+          </select>
+          {% endif %}
+        </div>
+        <p class="muted small" style="margin:.5rem 0 0">For <b>{{ user.name }}</b> · goal <b>{{ user.body_goal | goal_label }}</b>.
+          Results are judged against this goal and stored with the week.</p>
+      </div>
+
+      <div class="card">
+        <h2>Which tests?</h2>
+        <div class="picker">
+          {% for key in ['exercise', 'bmi', 'bodyfat', 'calories'] %}{% set m = TEST_META[key] %}
+          <label class="pick">
+            <input type="checkbox" name="tests" value="{{ key }}" data-test="{{ key }}">
+            <span class="pick__card"><span class="reading__icon {{ m.art }}">{{ icon(m.icon) }}</span>
+              <b>{{ m.label }}</b><span>{{ {'exercise':'Sets per exercise','bmi':'Height + weight','bodyfat':'Tape measurements','calories':'Daily intake'}[key] }}</span></span>
+            <span class="pick__tick">{{ icon('i-check') }}</span>
+          </label>
+          {% endfor %}
+          <label class="pick">
+            <input type="checkbox" name="used_inference" id="useFusion" checked>
+            <span class="pick__card"><span class="reading__icon art-ai">{{ icon('i-orbit') }}</span>
+              <b>Body profile</b><span>Fuse the tests above</span></span>
+            <span class="pick__tick">{{ icon('i-check') }}</span>
+          </label>
+        </div>
+        <p class="hint" id="fusionHint">The body profile uses whichever tests you tick; more tests make it more accurate.</p>
+      </div>
+
+      <section class="card test-section" data-section="exercise" hidden>
+        <div class="section__head"><h2>{{ icon('i-dumbbell') }} Exercise</h2>
+          <span class="muted small">Sets this week (sessions for cardio). The marker on each bar is a typical week.</span></div>
+        <div class="groups">
+          {% for g in EXERCISE_GROUPS %}
+          <div class="group" data-group="{{ g }}" data-baseline="{{ GROUP_BASELINES[g] }}">
+            <div class="group__head"><h3>{{ g }}</h3><span class="muted small"><b class="num" data-group-total>0</b> / {{ GROUP_BASELINES[g] }}</span></div>
+            <div class="meter"><span style="--w:0%"></span></div>
+            {% for e in EXERCISES if e.group == g %}
+            <div class="ex-row">
+              <label for="ex_{{ e.id }}">{{ e.name }}</label>
+              <input id="ex_{{ e.id }}" name="ex_{{ e.id }}" type="number" inputmode="numeric" min="0" max="200" step="1"
+                     placeholder="0" data-ex data-field="exercise_sets">
+            </div>
+            {% endfor %}
+          </div>
+          {% endfor %}
+        </div>
+      </section>
+
+      <section class="card test-section" data-section="bmi" hidden>
+        <h2>{{ icon('i-scale') }} BMI</h2>
+        <div class="field-row">
+          <div><label for="bmi_height_cm">Height (cm)</label>
+            <input id="bmi_height_cm" name="bmi_height_cm" type="number" step="0.1" inputmode="decimal" data-field="height_cm"
+                   value="{{ prefs.avg_height_cm or '' }}"><span class="status" data-status></span></div>
+          <div><label for="bmi_weight_kg">Weight (kg)</label>
+            <input id="bmi_weight_kg" name="bmi_weight_kg" type="number" step="0.1" inputmode="decimal" data-field="weight_kg"
+                   placeholder="{{ 'last %.1f' | format(prefs.avg_weight_kg) if prefs.avg_weight_kg }}"><span class="status" data-status></span></div>
+        </div>
+      </section>
+
+      <section class="card test-section" data-section="bodyfat" hidden>
+        <h2>{{ icon('i-ruler') }} Body fat</h2>
+        <p class="muted small">Measure the neck just below the larynx, the waist at the navel{% if user.gender == 'female' %}, and the hips at their widest{% endif %}.
+          {% if not prefs.avg_height_cm %}Body fat also needs your height: tick BMI too, or it's taken from your last BMI test.{% endif %}</p>
+        <div class="field-row">
+          <div><label for="bf_neck_cm">Neck (cm)</label>
+            <input id="bf_neck_cm" name="bf_neck_cm" type="number" step="0.1" inputmode="decimal" data-field="neck_cm"
+                   placeholder="{{ 'last %.1f' | format(prefs.avg_neck_cm) if prefs.avg_neck_cm }}"><span class="status" data-status></span></div>
+          <div><label for="bf_waist_cm">Waist (cm)</label>
+            <input id="bf_waist_cm" name="bf_waist_cm" type="number" step="0.1" inputmode="decimal" data-field="waist_cm"
+                   placeholder="{{ 'last %.1f' | format(prefs.avg_waist_cm) if prefs.avg_waist_cm }}"><span class="status" data-status></span></div>
+          <div {{ 'hidden' if user.gender != 'female' }}><label for="bf_hip_cm">Hip (cm)</label>
+            <input id="bf_hip_cm" name="bf_hip_cm" type="number" step="0.1" inputmode="decimal" data-field="hip_cm"
+                   placeholder="{{ 'last %.1f' | format(prefs.avg_hip_cm) if prefs.avg_hip_cm }}"><span class="status" data-status></span></div>
+        </div>
+      </section>
+
+      <section class="card test-section" data-section="calories" hidden>
+        <h2>{{ icon('i-flame') }} Calories</h2>
+        <div class="field-row">
+          <div><label for="cal_activity_level">Activity level</label>
+            <select id="cal_activity_level" name="cal_activity_level">
+              {% set act_names = {'sedentary':'Sedentary (desk, little exercise)','light':'Light (1–3 days a week)','moderate':'Moderate (3–5 days)','active':'Active (6–7 days)','very_active':'Very active (hard daily training)'} %}
+              {% for a in ACTIVITY_LEVELS.values() %}<option value="{{ a }}" {{ 'selected' if (prefs.avg_activity_level or 'moderate') == a }}>{{ act_names[a] }}</option>{% endfor %}
+            </select></div>
+          <div><label for="cal_current_intake">Average daily intake (kcal)</label>
+            <input id="cal_current_intake" name="cal_current_intake" type="number" step="10" inputmode="numeric" data-field="current_intake"
+                   placeholder="{{ 'last %d' | format(prefs.avg_current_intake) if prefs.avg_current_intake }}"><span class="status" data-status></span></div>
+        </div>
+      </section>
+
+      <div class="submitbar">
+        <span class="muted small" id="submitHint">Tick at least one test.</span>
+        <button class="btn btn--accent" type="submit" id="submitBtn" {{ 'disabled' if not models_ready }}>{{ icon('i-check') }}Save this week</button>
+      </div>
+    </div>
+
+    <aside class="card live" id="live" aria-live="polite">
+      <div class="live__head"><h2 style="margin:0">Live analysis</h2><span class="live__dot" title="Updates as you type"></span></div>
+      <div class="live__body" id="liveBody">
+        <div class="empty">{{ icon('i-orbit') }}<p>Tick a test and start typing. Results appear here.</p></div>
+      </div>
+    </aside>
+  </div>
+</form>
+
+<script type="application/json" id="logData">{{ {
+  "weeks": weeks_autofill, "logged": logged_weeks, "member": user.unique_id if users is not none else None,
+  "preview": url_for('api.preview'), "goalLabels": GOAL_LABELS,
+  "groups": EXERCISE_GROUPS } | tojson }}</script>
+{% elif users is not none %}
+  <div class="card empty section">{{ icon('i-user') }}<p>Pick a member above, or create a new one, to log their week.</p></div>
+{% endif %}
+{% endblock %}
+{% block scripts %}{% if user %}<script src="{{ url_for('static', filename='js/log.js') }}"></script>{% endif %}{% endblock %}

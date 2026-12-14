@@ -1,0 +1,71 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Settings{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">{{ icon('i-gear') }} Settings</span><h1>{{ 'Admin settings' if is_admin else 'Your settings' }}</h1></div></div>
+
+{% if is_admin %}
+<div class="grid grid--2">
+  <div class="card" id="create"><h2>{{ icon('i-user') }} Create member</h2>{% include "_create_member.html" %}</div>
+  <div class="card" id="look"><h2>{{ icon('i-sun') }} Site default look</h2>
+    {% with cur = {'mode': site.mode, 'palette': site.palette, 'font_size': site.font_size} %}{% include "_look.html" %}{% endwith %}</div>
+</div>
+
+<div class="card section" id="members">
+  <div class="section__head"><h2>Members</h2><a href="{{ url_for('settings.all_users') }}">Full page</a></div>
+  {% include "_members_table.html" %}
+</div>
+
+<div class="grid grid--2 section" id="admins">
+  <div class="card"><h2>{{ icon('i-key') }} Add an admin</h2>
+    <form method="post" action="{{ url_for('settings.admin_create_admin') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <label for="na_user">Username</label><input id="na_user" name="username" maxlength="40" required autocomplete="off">
+      <label for="na_pw">Password <span class="muted">(optional)</span></label>
+      <div class="pw"><input id="na_pw" type="password" name="password" autocomplete="new-password" data-pw-rules>
+        <button type="button" class="pw__eye" aria-label="Show password">{{ icon('i-eye') }}</button></div>
+      <div class="pw-tools"><button type="button" class="btn btn--sm" data-pw-generate>{{ icon('i-dice') }}Generate</button></div>
+      <p class="hint">Leave it empty for a temporary password they must change at first login.</p>
+      <button class="btn btn--accent" type="submit">{{ icon('i-plus') }}Add admin</button>
+    </form></div>
+  <div class="card"><h2>Admins</h2>
+    {% for a in admins %}<div class="trend"><span class="avatar" style="width:32px;height:32px">{{ a.username[:1] | upper }}</span>
+      <b style="flex:1">{{ a.username }}{% if a.username == auth_admin_username %} <span class="muted small">(you)</span>{% endif %}</b>
+      {% if a.must_change_password %}<span class="chip chip--neutral">temp password</span>{% endif %}
+      <span class="muted small">{{ a.created_at | fmt_date }}</span></div>{% endfor %}
+    <a class="btn btn--sm" style="margin-top:1rem" href="{{ url_for('auth.change_password') }}">{{ icon('i-key') }}Change my password</a>
+  </div>
+</div>
+
+{% else %}
+<div class="grid grid--2">
+  <div class="card" id="profile"><h2>{{ icon('i-user') }} Profile</h2>
+    <form method="post" action="{{ url_for('settings.update_profile') }}" class="stack">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      <p class="muted small">Member ID <span class="mono">{{ user.unique_id }}</span> <button type="button" class="btn btn--sm btn--ghost" data-copy-text="{{ user.unique_id }}">{{ icon('i-copy') }}Copy</button></p>
+      <div class="field-row">
+        <div><label for="pf_name">Name</label><input id="pf_name" name="name" maxlength="60" value="{{ user.name }}" required></div>
+        <div><label for="pf_age">Age</label><input id="pf_age" name="age" type="number" min="10" max="100" value="{{ user.age }}" required></div>
+      </div>
+      <label for="pf_gender">Gender</label>
+      <select id="pf_gender" name="gender">{% for g in ['male','female','other'] %}<option value="{{ g }}" {{ 'selected' if user.gender == g }}>{{ g | capitalize }}</option>{% endfor %}</select>
+      <label for="pf_goal">Goal</label>
+      <select id="pf_goal" name="body_goal" data-current="{{ user.body_goal }}">{% for k, v in GOAL_LABELS.items() %}<option value="{{ k }}" {{ 'selected' if user.body_goal == k }}>{{ v }}</option>{% endfor %}</select>
+      <div class="callout" id="goalNote" hidden>{{ icon('i-info') }}<p>Past weeks keep the goal they were judged against. From your next week, results use the new goal and trends compare with your previous values.</p></div>
+      <button class="btn btn--accent" type="submit">{{ icon('i-check') }}Save profile</button>
+    </form>
+  </div>
+  <div class="card" id="look"><h2>{{ icon('i-sun') }} Your theme</h2>
+    {% with cur = {'mode': theme.mode, 'palette': theme.key, 'font_size': theme.font_size, 'reduce_motion': theme.reduce_motion} %}{% include "_look.html" %}{% endwith %}</div>
+</div>
+<div class="grid grid--2 section">
+  <div class="card"><h2>{{ icon('i-key') }} Password</h2>
+    <p class="muted">Forgot it later? An admin can issue a one-time temporary password.</p>
+    <a class="btn" href="{{ url_for('auth.change_password') }}">Change password</a></div>
+  <div class="card"><h2>{{ icon('i-target') }} Goal history</h2>
+    {% for h in goal_history | reverse %}<div class="trend"><span class="dot dot--{{ 'good' if loop.first else 'neutral' }}"></span><b style="flex:1">{{ h.goal | goal_label }}</b><span class="muted small">{{ h.changed_at | fmt_date }}</span></div>
+    {% else %}<p class="muted">No changes yet.</p>{% endfor %}</div>
+</div>
+{% endif %}
+{% endblock %}
+{% block scripts %}<script src="{{ url_for('static', filename='js/settings.js') }}"></script>{% endblock %}

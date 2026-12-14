@@ -1,0 +1,22 @@
+{# Admin: create a member. Leave password blank to issue a temporary one. #}
+{% from "_macros.html" import icon %}
+<form method="post" action="{{ url_for('settings.admin_create_user') }}" class="stack">
+  <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+  {% if next %}<input type="hidden" name="next" value="{{ next }}">{% endif %}
+  <div class="field-row">
+    <div><label for="cm_name">Name</label><input id="cm_name" name="name" maxlength="60" required></div>
+    <div><label for="cm_age">Age</label><input id="cm_age" name="age" type="number" min="10" max="100" required></div>
+  </div>
+  <div class="field-row">
+    <div><label for="cm_gender">Gender</label>
+      <select id="cm_gender" name="gender">{% for g in ['male','female','other'] %}<option value="{{ g }}">{{ g | capitalize }}</option>{% endfor %}</select></div>
+    <div><label for="cm_goal">Goal</label>
+      <select id="cm_goal" name="body_goal">{% for k, v in GOAL_LABELS.items() %}<option value="{{ k }}">{{ v }}</option>{% endfor %}</select></div>
+  </div>
+  <label for="cm_pw">Password <span class="muted">(optional)</span></label>
+  <div class="pw"><input id="cm_pw" type="password" name="password" autocomplete="new-password" data-pw-rules>
+    <button type="button" class="pw__eye" aria-label="Show password">{{ icon('i-eye') }}</button></div>
+  <div class="pw-tools"><button type="button" class="btn btn--sm" data-pw-generate>{{ icon('i-dice') }}Generate</button></div>
+  <p class="hint">Leave it empty and the app issues a temporary password; the member picks their own at first login.</p>
+  <button class="btn btn--accent" type="submit">{{ icon('i-plus') }}Create member</button>
+</form>

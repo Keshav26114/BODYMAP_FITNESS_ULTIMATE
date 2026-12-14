@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en" data-mode="{{ theme.mode }}" data-palette="{{ theme.key }}" data-font="{{ theme.font_size }}"
+      {% if theme.reduce_motion %}data-motion="reduce"{% endif %}
+      style="--accent: {{ theme.accent }}; --accent-2: {{ theme.accent2 }};">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token() }}">
+  <meta name="theme-color" content="{{ theme.accent }}">
+  <title>{% block title %}Home{% endblock %} · Bodymap Fitness Ultimate</title>
+  <link rel="icon" href="{{ url_for('static', filename='img/favicon.svg') }}" type="image/svg+xml">
+  <link rel="preload" href="{{ url_for('static', filename='fonts/Barlow-400.woff2') }}" as="font" type="font/woff2" crossorigin>
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/style.css') }}">
+  <link rel="stylesheet" href="{{ url_for('static', filename='css/print.css') }}" media="print">
+  <script>
+    /* Apply a device-local light/dark override before first paint (no flash). */
+    try { var m = localStorage.getItem("bm-mode"); if (m) document.documentElement.dataset.mode = m; } catch (e) {}
+  </script>
+</head>
+<body class="{% block body_class %}{% endblock %}">
+{% include "_icons.html" %}
+<a class="skip" href="#main">Skip to content</a>
+
+<header class="topbar">
+  <div class="topbar__inner">
+    <a class="brand" href="{{ url_for('main.dashboard' if auth_role else 'main.home') }}" aria-label="Bodymap Fitness Ultimate home">
+      <svg class="brand__mark" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="currentColor"/><path d="M6 21v-5M10 21v-3M14 21v-9M18 21v-3M22 21v-5" stroke="var(--accent-ink)" stroke-width="2.2" stroke-linecap="round"/></svg><span class="brand__name">Bodymap<small>Fitness Ultimate</small></span>
+    </a>
+    <nav class="nav" id="nav" aria-label="Main">
+      {% set ep = request.endpoint or '' %}
+      {% if auth_role %}
+        <a href="{{ url_for('main.dashboard') }}" class="{{ 'is-on' if ep == 'main.dashboard' }}"><svg><use href="#i-grid"/></svg>Dashboard</a>
+        <a href="{{ url_for('main.history') }}" class="{{ 'is-on' if ep == 'main.history' }}"><svg><use href="#i-history"/></svg>History</a>
+        <a href="{{ url_for('settings.settings') }}" class="{{ 'is-on' if ep.startswith('settings') }}"><svg><use href="#i-gear"/></svg>Settings</a>
+      {% else %}
+        <a href="{{ url_for('main.home') }}" class="{{ 'is-on' if ep == 'main.home' }}"><svg><use href="#i-home"/></svg>Home</a>
+      {% endif %}
+      <a href="{{ url_for('main.about') }}" class="{{ 'is-on' if ep == 'main.about' }}"><svg><use href="#i-info"/></svg>How it works</a>
+    </nav>
+    <div class="topbar__right">
+      <span class="clock mono" id="clock" aria-hidden="true"></span>
+      <button type="button" class="icon-btn" id="modeToggle" aria-label="Switch light or dark mode" title="Light / dark">
+        <svg class="only-light"><use href="#i-moon"/></svg><svg class="only-dark"><use href="#i-sun"/></svg>
+      </button>
+      {% if auth_role %}
+        {% if streak_info and streak_info.current %}
+        <span class="streak-chip" title="Day streak: {{ streak_info.current }} (best {{ streak_info.best }})">
+          <svg><use href="#i-flame"/></svg>{{ streak_info.current }}
+        </span>
+        {% endif %}
+        <a class="btn btn--accent btn--sm hide-sm" href="{{ url_for('main.log_week') }}"><svg><use href="#i-plus"/></svg>Log a week</a>
+        <details class="usermenu">
+          <summary aria-label="Account menu">
+            <span class="avatar">{{ (auth_name or auth_admin_username or '?')[:1] | upper }}</span>
+          </summary>
+          <div class="usermenu__panel">
+            <p class="usermenu__name">{{ auth_name or auth_admin_username }}</p>
+            <p class="muted small">{% if auth_role == 'admin' %}Admin{% else %}Member · <span class="mono">{{ auth_unique_id }}</span>{% endif %}</p>
+            <a href="{{ url_for('settings.settings') }}#look"><svg><use href="#i-sun"/></svg>Theme</a>
+            <a href="{{ url_for('auth.change_password') }}"><svg><use href="#i-key"/></svg>Change password</a>
+            <form method="post" action="{{ url_for('auth.logout') }}">
+              <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+              <button type="submit"><svg><use href="#i-logout"/></svg>Log out</button>
+            </form>
+          </div>
+        </details>
+      {% else %}
+        <button type="button" class="btn btn--accent btn--sm" data-open-login>Log in</button>
+      {% endif %}
+      <button type="button" class="icon-btn burger" id="burger" aria-label="Menu" aria-expanded="false" aria-controls="nav">
+        <span></span><span></span><span></span>
+      </button>
+    </div>
+  </div>
+</header>
+
+<div class="toasts" aria-live="polite">
+  {% with messages = get_flashed_messages(with_categories=true) %}
+    {% for category, msg in messages %}
+      <div class="toast toast--{{ category }}" role="status">
+        <svg class="toast__icon"><use href="#{{ 'i-x' if category == 'error' else 'i-key' if category == 'credential' else 'i-check' }}"/></svg>
+        <p>{{ msg }}</p>
+        {% if category == 'credential' %}<button type="button" class="toast__copy" data-copy-text="{{ msg }}" aria-label="Copy"><svg><use href="#i-copy"/></svg></button>{% endif %}
+        <button type="button" class="toast__close" aria-label="Dismiss"><svg><use href="#i-x"/></svg></button>
+      </div>
+    {% endfor %}
+  {% endwith %}
+</div>
+
+<main id="main" class="{% block main_class %}wrap{% endblock %}">
+  {% block content %}{% endblock %}
+</main>
+
+<footer class="footer">
+  <div class="footer__band">
+    <span class="brand brand--inverse"><svg class="brand__mark" viewBox="0 0 28 28" aria-hidden="true"><rect width="28" height="28" rx="7" fill="currentColor"/><path d="M6 21v-5M10 21v-3M14 21v-9M18 21v-3M22 21v-5" stroke="var(--accent-ink)" stroke-width="2.2" stroke-linecap="round"/></svg><span class="brand__name">Bodymap<small>Fitness Ultimate</small></span></span>
+  </div>
+  <div class="footer__cols wrap">
+    <div><h4>Track</h4>
+      <a href="{{ url_for('main.log_week') }}">Log a week</a><a href="{{ url_for('main.history') }}">History</a><a href="{{ url_for('main.dashboard') }}">Dashboard</a></div>
+    <div><h4>Learn</h4>
+      <a href="{{ url_for('main.about') }}">How it works</a><a href="{{ url_for('main.about') }}#models">The five models</a><a href="{{ url_for('main.about') }}#sources">Sources</a></div>
+    <div><h4>Account</h4>
+      <a href="{{ url_for('settings.settings') }}">Settings</a><a href="{{ url_for('settings.settings') }}#look">Themes</a><a href="{{ url_for('auth.change_password') }}">Password</a></div>
+    <div class="footer__note">
+      <p>Bodymap Fitness Ultimate is a demonstration project, not medical advice.</p>
+      <p class="muted small">Runs entirely on your own machine: no trackers, no CDNs.</p>
+    </div>
+  </div>
+</footer>
+
+<button type="button" class="to-top" id="toTop" aria-label="Back to top"><svg><use href="#i-up"/></svg></button>
+
+{% if not auth_role %}{% include "_login.html" %}{% endif %}
+
+<script src="{{ url_for('static', filename='js/app.js') }}"></script>
+{% block scripts %}{% endblock %}
+</body>
+</html>

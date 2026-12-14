@@ -1,0 +1,51 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon, member_picker, streak_list %}
+{% block title %}History{% endblock %}
+{% block content %}
+<div class="page-head"><div><span class="eyebrow">{{ icon('i-history') }} History</span>
+  <h1>{{ user.name ~ "'s weeks" if user else 'History' }}</h1>
+  <p>Each week keeps the goal it was judged against.</p></div>
+  {% if user %}<a class="btn btn--accent" href="{{ url_for('main.log_week', member=user.unique_id if users is not none) }}">{{ icon('i-plus') }}Log a week</a>{% endif %}
+</div>
+
+{% if users is not none %}{{ member_picker(users, 'main.history', user) }}{% endif %}
+
+{% if user %}
+  {% if trend_chart %}
+  <div class="card section reveal"><h2>Trend</h2>
+    <img src="data:image/png;base64,{{ trend_chart }}" alt="Weight, body fat and training volume over time" style="width:100%"></div>
+  {% endif %}
+
+  <div class="card section">
+    {% if rows %}
+    <div class="table-wrap"><table>
+      <thead><tr><th>Week</th><th>Tests</th><th>Goal then</th><th>Verdict</th><th>Profile</th><th></th></tr></thead>
+      <tbody>
+      {% for r in rows %}
+      <tr>
+        <td><b>{{ r.run.week_start | fmt_week }}</b><div class="muted small">logged {{ r.run.run_at | fmt_date }}</div></td>
+        <td>{% for t in (r.run.tests_included or '').split(',') if t %}<span class="chip">{{ TEST_LABELS[t] }}</span> {% endfor %}</td>
+        <td>{{ r.goal | goal_label }}</td>
+        <td><span class="chip chip--{{ {'good':'good','mixed':'mixed','poor':'bad'}.get(r.verdict.status, 'neutral') }}">{{ r.verdict.score or '·' }}</span></td>
+        <td>{{ r.run.fused_result_json.archetype if r.run.fused_result_json else '·' }}</td>
+        <td class="actions"><a class="btn btn--sm" href="{{ url_for('main.result', run_id=r.run.run_id) }}">Open</a>
+          <a class="btn btn--sm btn--ghost" href="{{ url_for('main.result_pdf', run_id=r.run.run_id) }}" aria-label="Download PDF">{{ icon('i-download') }}</a></td>
+      </tr>
+      {% endfor %}
+      </tbody>
+    </table></div>
+    {% else %}<div class="empty">{{ icon('i-history') }}<p>No weeks logged yet.</p></div>{% endif %}
+  </div>
+
+  <div class="grid grid--2 section">
+    <div><h2>Weekly streaks</h2>{{ streak_list(weekly_streaks) }}</div>
+    <div class="card"><h2>Goal changes</h2>
+      {% for h in goal_history | reverse %}
+        <div class="trend"><span class="dot dot--{{ 'good' if loop.first else 'neutral' }}"></span><b style="flex:1">{{ h.goal | goal_label }}</b><span class="muted small">{{ h.changed_at | fmt_date }}</span></div>
+      {% else %}<p class="muted">No goal changes recorded.</p>{% endfor %}
+    </div>
+  </div>
+{% elif users is not none %}
+  <div class="card empty section">{{ icon('i-user') }}<p>Pick a member to see their history.</p></div>
+{% endif %}
+{% endblock %}

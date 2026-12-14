@@ -1,0 +1,11 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}{{ code }}{% endblock %}
+{% block content %}
+<div class="card empty" style="max-width:520px; margin:2rem auto">
+  <div class="error-code">{{ code }}</div>
+  <h1>{{ {400: 'That request didn’t look right', 403: 'Not allowed', 404: 'Page not found', 500: 'Something broke'}[code] }}</h1>
+  <p>{{ error.description if error and error.description and code != 500 else 'Please try again.' }}</p>
+  <a class="btn btn--accent" href="{{ url_for('main.dashboard' if auth_role else 'main.home') }}">{{ icon('i-home') }}Go home</a>
+</div>
+{% endblock %}

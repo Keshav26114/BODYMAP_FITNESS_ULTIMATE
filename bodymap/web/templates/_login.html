@@ -1,0 +1,45 @@
+<dialog class="modal" id="loginModal" aria-labelledby="loginTitle" data-open-on-load="{{ request.args.get('login') or '' }}">
+  <div class="modal__card">
+    <button type="button" class="icon-btn modal__close" data-close aria-label="Close"><svg><use href="#i-x"/></svg></button>
+    <h2 id="loginTitle">Welcome back</h2>
+    <div class="tabs" role="tablist">
+      <button type="button" role="tab" class="tab is-on" data-tab="member" aria-selected="true">Member</button>
+      <button type="button" role="tab" class="tab" data-tab="admin" aria-selected="false">Admin</button>
+    </div>
+
+    <form method="post" action="{{ url_for('auth.login_user') }}" class="stack" data-panel="member">
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if request.args.get('next') %}<input type="hidden" name="next" value="{{ request.args.get('next') }}">{% endif %}
+      <label for="login_id">Member ID</label>
+      <input id="login_id" name="unique_id" class="mono upper" maxlength="8" autocomplete="username"
+             placeholder="8 characters, e.g. K3F9QX2P" list="recentIds" required>
+      <datalist id="recentIds"></datalist>
+      <p class="hint">IDs you've used on this device appear as suggestions.</p>
+      <label for="login_pw">Password</label>
+      <div class="pw"><input id="login_pw" type="password" name="password" autocomplete="current-password" required>
+        <button type="button" class="pw__eye" aria-label="Show password"><svg><use href="#i-eye"/></svg></button></div>
+      <label class="check"><input type="checkbox" id="rememberId" checked> Remember my ID on this device</label>
+      <button class="btn btn--accent btn--block" type="submit">Log in</button>
+      <p class="hint">Forgot your password? Ask an admin: they can issue a one-time temporary password.</p>
+    </form>
+
+    <form method="post" action="{{ url_for('auth.login_admin') }}" class="stack" data-panel="admin" hidden>
+      <input type="hidden" name="csrf_token" value="{{ csrf_token() }}">
+      {% if request.args.get('next') %}<input type="hidden" name="next" value="{{ request.args.get('next') }}">{% endif %}
+      <label for="admin_user">Username</label>
+      <input id="admin_user" name="username" autocomplete="username" required
+             {% if default_admin_pending %}value="admin"{% endif %}>
+      <label for="admin_pw">Password</label>
+      <div class="pw"><input id="admin_pw" type="password" name="password" autocomplete="current-password" required>
+        <button type="button" class="pw__eye" aria-label="Show password"><svg><use href="#i-eye"/></svg></button></div>
+      {% if default_admin_pending %}
+      <div class="callout">
+        <svg><use href="#i-key"/></svg>
+        <p>First run: sign in with <b class="mono">admin</b> / <b class="mono">Admin@123</b>.
+          You'll pick your own password straight away, and this hint disappears.</p>
+      </div>
+      {% endif %}
+      <button class="btn btn--accent btn--block" type="submit">Log in as admin</button>
+    </form>
+  </div>
+</dialog>

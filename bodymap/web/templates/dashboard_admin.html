@@ -1,0 +1,21 @@
+{% extends "base.html" %}
+{% from "_macros.html" import icon %}
+{% block title %}Admin dashboard{% endblock %}
+{% block content %}
+<div class="page-head">
+  <div><span class="eyebrow">{{ icon('i-key') }} Admin</span><h1>Members</h1>
+    <p>Create members, log weeks for them and reset passwords.</p></div>
+  <div class="btn-row">
+    <a class="btn btn--accent" href="{{ url_for('main.log_week') }}">{{ icon('i-plus') }}Log for a member</a>
+    <a class="btn" href="{{ url_for('settings.settings') }}#create">Create member</a>
+  </div>
+</div>
+<div class="grid grid--3">
+  <div class="stat reveal"><span class="stat__label">{{ icon('i-user') }}Members</span><p class="stat__value" data-count="{{ members | length }}">{{ members | length }}</p></div>
+  <div class="stat reveal" style="--delay:.05s"><span class="stat__label">{{ icon('i-history') }}Weeks logged</span><p class="stat__value" data-count="{{ total_weeks }}">{{ total_weeks }}</p></div>
+  <div class="stat reveal" style="--delay:.1s"><span class="stat__label">{{ icon('i-key') }}Awaiting new password</span><p class="stat__value">{{ members | selectattr('must_change_password') | list | length }}</p></div>
+</div>
+<div class="card section">
+  {% include "_members_table.html" %}
+</div>
+{% endblock %}
